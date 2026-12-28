@@ -1,0 +1,9 @@
+{% extends "emails/base.html" %}
+
+{% block content %}
+<p>Hello,</p>
+<p>Please confirm your email address to finish creating your account. The link works for {{ expires_minutes }} minutes.</p>
+<p>If you did not sign up, ignore this message.</p>
+{% endblock %}
+
+{% block action %}Confirm email address{% endblock %}

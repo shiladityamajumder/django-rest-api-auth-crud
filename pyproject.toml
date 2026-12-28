@@ -1,0 +1,105 @@
+[project]
+name = "django-boilerplate"
+version = "1.0.0"
+requires-python = ">=3.14"
+dependencies = [
+    "django>=6.1.4,<6.2",
+    "djangorestframework>=3.18.3,<3.19",
+    "djangorestframework-simplejwt>=5.5.1,<6",
+    "drf-spectacular[sidecar]>=0.30.0,<0.31",
+    "django-filter>=26.2",
+    "django-cors-headers>=4.9.0,<5",
+    "django-environ>=0.14.0,<0.15",
+    "django-axes>=9.1.1,<10",
+    "django-tasks-db",
+    "psycopg[binary,pool]>=3.3.11,<4",
+    "redis>=8.2.1,<9",
+    "argon2-cffi>=25.1.0",
+    "google-auth[requests]",
+    "gunicorn>=27.0.1,<28",
+    "whitenoise>=6.12.0,<7",
+    "structlog>=26.1.0",
+    "sentry-sdk[django]>=3.1.0,<4",
+    "django-prometheus>=2.5.0,<3",
+]
+[project.optional-dependencies]
+s3 = ["django-storages[s3]>=1.14.6,<2"]
+[dependency-groups]
+dev = [
+    "django-debug-toolbar>=9.0.0,<10",
+    "django-stubs[compatible-mypy]>=6.1.4,<7",
+    "djangorestframework-stubs[compatible-mypy]>=3.18.2",
+    "factory-boy>=3.3.3,<4",
+    "mypy",
+    "pre-commit>=4.7.0,<5",
+    "pytest>=9.2.0,<10",
+    "pytest-cov>=7.1.0,<8",
+    "pytest-django>=4.14.0,<5",
+    "pytest-xdist>=3.9.0,<4",
+    "ruff>=0.17.8,<0.18",
+    "schemathesis>=4.36.5,<5",
+]
+
+[tool.uv]
+package = false
+
+[tool.ruff]
+line-length = 100
+target-version = "py314"
+extend-exclude = ["*/migrations/*"]
+
+[tool.ruff.lint]
+select = [
+    "E", "F", "W", "I", "UP", "B", "A", "C4", "DJ", "DTZ", "LOG", "N", "PERF", "PIE", "PT",
+    "RET", "RUF", "S", "SIM", "T20", "TC", "TID",
+]
+ignore = [
+    "TC001", "TC002", "TC003", # Django and DRF read annotations at runtime
+]
+
+[tool.ruff.lint.per-file-ignores]
+"tests/*" = ["S101", "S105", "S106", "RUF012"]
+"config/settings/*" = ["F403", "F405"]
+"docker/test/*" = ["S", "T201"]
+
+[tool.ruff.lint.isort]
+known-first-party = ["apps", "config", "tests"]
+
+[tool.mypy]
+python_version = "3.14"
+strict = true
+files = ["apps", "config"]
+exclude = ["/migrations/"]
+plugins = ["mypy_django_plugin.main", "mypy_drf_plugin.main"]
+disallow_subclassing_any = false
+
+[[tool.mypy.overrides]]
+module = ["axes.*", "django_filters.*", "django_prometheus.*", "environ.*", "google.*"]
+ignore_missing_imports = true
+
+[[tool.mypy.overrides]]
+module = ["config.settings.*"]
+disable_error_code = ["assignment", "no-redef"]
+
+[tool.django-stubs]
+django_settings_module = "config.settings.test"
+
+[tool.pytest.ini_options]
+DJANGO_SETTINGS_MODULE = "config.settings.test"
+testpaths = ["tests"]
+addopts = ["--strict-markers", "--strict-config", "-ra"]
+filterwarnings = [
+    "error",
+    "ignore:No directory at:UserWarning", # tests do not collect static files
+]
+
+[tool.coverage.run]
+branch = true
+source = ["apps"]
+omit = ["*/migrations/*"]
+
+[tool.coverage.report]
+show_missing = true
+skip_covered = true
+fail_under = 95
+exclude_also = ["if TYPE_CHECKING:"]

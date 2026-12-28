@@ -1,0 +1,10 @@
+{% autoescape off %}Hello,
+
+Please confirm your email address to finish creating your account. The link works for {{ expires_minutes }} minutes.
+
+If you did not sign up, ignore this message.
+
+{{ url }}
+
+{{ project_name }}
+{% endautoescape %}

@@ -1,0 +1,8 @@
+{% autoescape off %}Hello,
+
+Someone tried to create an account with this address, but you already have one.
+
+If it was you, sign in, or reset your password if you have forgotten it. If it was not you, there is nothing to do.
+
+{{ project_name }}
+{% endautoescape %}

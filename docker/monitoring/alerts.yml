@@ -1,0 +1,35 @@
+# Each alert means that users are affected, or soon will be.
+groups:
+  - name: api
+    rules:
+      - alert: AppDown
+        expr: up{job="app"} == 0
+        for: 1m
+        labels: { severity: critical }
+        annotations:
+          summary: The app does not answer.
+
+      - alert: HighErrorRate
+        expr: |
+          sum(rate(django_http_responses_total_by_status_total{status=~"5.."}[5m]))
+            / sum(rate(django_http_responses_total_by_status_total[5m])) > 0.02
+        for: 5m
+        labels: { severity: critical }
+        annotations:
+          summary: "{{ $value | humanizePercentage }} of requests fail with a server error."
+
+      - alert: SlowResponses
+        expr: |
+          histogram_quantile(0.95, sum by (le) (
+            rate(django_http_requests_latency_including_middlewares_seconds_bucket[5m]))) > 1
+        for: 10m
+        labels: { severity: warning }
+        annotations:
+          summary: "One request in 20 takes longer than {{ $value | humanizeDuration }}."
+
+      - alert: TasksNotProcessed
+        expr: background_tasks_oldest_waiting_seconds > 300
+        for: 1m
+        labels: { severity: critical }
+        annotations:
+          summary: "A task has waited {{ $value | humanizeDuration }}. Is a worker running?"

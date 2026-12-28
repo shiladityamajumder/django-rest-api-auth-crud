@@ -1,0 +1,70 @@
+# Development: `docker compose up --build`
+#   API docs  http://localhost:8000/api/docs/
+#   Admin     http://localhost:8000/admin/
+#   Mail      http://localhost:8025
+
+x-app: &app
+  build:
+    context: .
+    target: development
+  volumes:
+    - .:/app
+  environment: &environment
+    DATABASE_URL: postgres://app:app@db:5432/app
+    REDIS_URL: redis://redis:6379/0
+    SMTP_HOST: mail
+    SMTP_PORT: 1025
+    SMTP_USE_TLS: "false"
+
+services:
+  app:
+    <<: *app
+    command: sh -c "python manage.py migrate && python manage.py runserver 0.0.0.0:8000"
+    ports:
+      - "127.0.0.1:${APP_PORT:-8000}:8000"
+    depends_on:
+      db: { condition: service_healthy }
+      redis: { condition: service_healthy }
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request as r; r.urlopen('http://127.0.0.1:8000/health/live/', timeout=4)"]
+      interval: 5s
+      timeout: 5s
+      retries: 20
+
+  worker:
+    <<: *app
+    command: python manage.py db_worker --reload
+    depends_on:
+      app: { condition: service_healthy } # so that migrations have run
+
+  db:
+    image: postgres:18-alpine
+    environment:
+      POSTGRES_USER: app
+      POSTGRES_PASSWORD: app
+      POSTGRES_DB: app
+    ports:
+      - "127.0.0.1:${DB_PORT:-5432}:5432"
+    volumes:
+      - db:/var/lib/postgresql
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U app"]
+      interval: 3s
+      retries: 20
+
+  redis:
+    image: redis:8-alpine
+    ports:
+      - "127.0.0.1:${REDIS_PORT:-6379}:6379"
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 3s
+      retries: 20
+
+  mail: # catches every email instead of sending it
+    image: axllent/mailpit:v1.28
+    ports:
+      - "127.0.0.1:${MAIL_PORT:-8025}:8025"
+
+volumes:
+  db:

@@ -1,0 +1,11 @@
+global:
+  scrape_interval: 15s
+  evaluation_interval: 15s
+
+rule_files: [alerts.yml]
+
+# To be notified, run Alertmanager and add it here under `alerting`.
+scrape_configs:
+  - job_name: app
+    static_configs:
+      - targets: ["app:8000"]

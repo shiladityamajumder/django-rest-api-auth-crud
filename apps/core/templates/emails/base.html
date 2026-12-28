@@ -1,0 +1,13 @@
+<!doctype html>
+<html lang="en">
+  <body style="margin:0;padding:32px 16px;background:#f4f4f5;font-family:Arial,sans-serif;color:#18181b">
+    <div style="max-width:480px;margin:0 auto;padding:32px;background:#ffffff;border-radius:8px;line-height:1.5">
+      <p style="margin:0 0 24px;font-weight:bold">{{ project_name }}</p>
+      {% block content %}{% endblock %}
+      {% if url %}
+      <p style="margin:24px 0"><a href="{{ url }}" style="display:inline-block;padding:12px 20px;background:#18181b;color:#ffffff;text-decoration:none;border-radius:6px">{% block action %}{% endblock %}</a></p>
+      <p style="margin:0;font-size:13px;color:#52525b">If the button does not work, open this address:<br>{{ url }}</p>
+      {% endif %}
+    </div>
+  </body>
+</html>

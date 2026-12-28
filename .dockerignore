@@ -1,0 +1,15 @@
+.git
+.github
+.env*
+.venv
+.*_cache
+**/__pycache__
+.coverage
+media
+staticfiles
+docs
+docker/monitoring
+docker/test
+compose*.yaml
+Dockerfile
+*.md

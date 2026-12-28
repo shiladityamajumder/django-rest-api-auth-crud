@@ -1,0 +1,99 @@
+# One production server with automatic HTTPS. See docs/deployment.md.
+#   docker compose -f compose.prod.yaml up --build -d
+
+name: app-production
+
+x-app: &app
+  build:
+    context: .
+    target: production
+  env_file: .env
+  environment: &environment
+    DJANGO_ALLOWED_HOSTS: ${DOMAIN:?set DOMAIN in .env}
+    DATABASE_URL: postgres://app:${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD in .env}@db:5432/app
+    REDIS_URL: redis://redis:6379/0
+    TRUSTED_PROXY_COUNT: 1 # Caddy
+  restart: unless-stopped
+  read_only: true
+  tmpfs: [/tmp]
+  cap_drop: [ALL]
+  security_opt: ["no-new-privileges:true"]
+  volumes:
+    - media:/app/media
+
+services:
+  caddy:
+    image: caddy:2-alpine
+    environment:
+      DOMAIN: ${DOMAIN}
+    ports: ["80:80", "443:443", "443:443/udp"]
+    volumes:
+      - ./docker/Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy:/data
+    depends_on:
+      app: { condition: service_healthy }
+    restart: unless-stopped
+
+  migrate: # runs once per deployment, before the new version starts
+    <<: *app
+    command: python manage.py migrate --noinput
+    environment:
+      <<: *environment
+      DB_STATEMENT_TIMEOUT_MS: 0 # migrations may take long
+    healthcheck: { disable: true }
+    restart: "no"
+    depends_on:
+      db: { condition: service_healthy }
+      redis: { condition: service_healthy }
+
+  app:
+    <<: *app
+    depends_on:
+      migrate: { condition: service_completed_successfully }
+
+  worker:
+    <<: *app
+    command: python manage.py db_worker
+    healthcheck: { disable: true }
+    stop_grace_period: 60s # let the running task finish
+    depends_on:
+      migrate: { condition: service_completed_successfully }
+
+  scheduler: # deletes expired data once a day
+    <<: *app
+    command: sh -c "while true; do python manage.py cleanup; sleep 86400 & wait $$!; done"
+    environment:
+      <<: *environment
+      DB_STATEMENT_TIMEOUT_MS: 0
+    healthcheck: { disable: true }
+    init: true
+    depends_on:
+      migrate: { condition: service_completed_successfully }
+
+  db:
+    image: postgres:18-alpine
+    environment:
+      POSTGRES_USER: app
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
+      POSTGRES_DB: app
+    volumes:
+      - db:/var/lib/postgresql
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U app"]
+      interval: 5s
+      retries: 20
+    restart: unless-stopped
+
+  redis: # cache and rate limits only, so nothing needs to survive a restart
+    image: redis:8-alpine
+    command: redis-server --save "" --maxmemory 128mb --maxmemory-policy allkeys-lru
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      retries: 20
+    restart: unless-stopped
+
+volumes:
+  db:
+  media:
+  caddy:

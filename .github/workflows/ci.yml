@@ -1,0 +1,66 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  quality:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: astral-sh/setup-uv@v10.4.2
+        with: { version: "0.14.0", enable-cache: true }
+      - run: uv sync --locked --all-extras
+      - run: uv run ruff format --check .
+      - run: uv run ruff check --output-format github .
+      - run: uv run mypy
+      - run: uv audit --locked --no-dev
+
+  test:
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:18-alpine
+        env: { POSTGRES_USER: app, POSTGRES_PASSWORD: app, POSTGRES_DB: app }
+        ports: ["5432:5432"]
+        options: >-
+          --health-cmd "pg_isready -U app" --health-interval 3s --health-retries 20
+    env:
+      DATABASE_URL: postgres://app:app@localhost:5432/app
+    steps:
+      - uses: actions/checkout@v7
+      - uses: astral-sh/setup-uv@v10.4.2
+        with: { version: "0.14.0", enable-cache: true }
+      - run: uv sync --locked --all-extras
+      - run: uv run pytest -n auto --cov
+      - name: The API schema is valid
+        env: { DJANGO_SETTINGS_MODULE: config.settings.test }
+        run: uv run python manage.py spectacular --validate --fail-on-warn --file /dev/null
+
+  production-stack:
+    runs-on: ubuntu-latest
+    env:
+      COMPOSE: docker compose --env-file docker/test/test.env
+    steps:
+      - uses: actions/checkout@v7
+      - run: $COMPOSE up --build -d
+      - name: Sign up and use the API through HTTPS and email
+        run: python3 docker/test/smoke.py
+      - name: Django's deployment checks
+        run: |
+          $COMPOSE exec -T \
+            -e SECURE_HSTS_SECONDS=31536000 \
+            -e SECURE_HSTS_INCLUDE_SUBDOMAINS=true \
+            -e SECURE_HSTS_PRELOAD=true \
+            app python manage.py check --deploy --fail-level WARNING
+      - if: failure()
+        run: $COMPOSE logs --no-color --tail 200
