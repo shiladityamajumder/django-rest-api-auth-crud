@@ -6,9 +6,15 @@ updates:
     cooldown: { default-days: 7 } # skip releases that are withdrawn within days
     groups:
       python: { patterns: ["*"], update-types: [minor, patch] }
+    ignore:
+      - dependency-name: mypy # django-stubs decides which version fits
   - package-ecosystem: github-actions
     directory: /
     schedule: { interval: monthly }
   - package-ecosystem: docker
     directory: /
     schedule: { interval: monthly }
+    ignore:
+      # A new Python version also needs changes in pyproject.toml, so do it by hand.
+      - dependency-name: python
+        update-types: ["version-update:semver-major", "version-update:semver-minor"]
